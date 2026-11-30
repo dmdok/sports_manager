@@ -87,6 +87,8 @@ A restart makes the bot post "New game will be created at …" in every chat tha
 ```bash
 sm_env
 systemctl is-active sports_manager mysql
+# Both start after a reboot:
+systemctl is-enabled sports_manager mysql
 # Telegram knows the bot:
 curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getMe" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["username"])'
@@ -98,6 +100,7 @@ MYSQL_PWD="$DB_PASSWORD" mysql -u "$DB_USER" -h "$DB_HOST" sports_manager -e 'SE
 ```
 
 When everything is healthy:
+- **`is-active` and `is-enabled`** print `active` and `enabled` twice each. A running bot that isn't enabled stays down after the next reboot. Fix it with `systemctl enable sports_manager`.
 - **`getMe`** prints `sports_manager_bot`.
 - **`getWebhookInfo`** prints `'' 0 None`. A non-empty URL means someone set a webhook, and the poller can't receive updates until the next restart clears it. A pending count that keeps growing means the poller isn't fetching.
 - **The database query** prints a row count.
@@ -209,6 +212,12 @@ systemctl is-active sports_manager mysql docker ssh.socket
 docker ps
 ```
 
+If `sports_manager` is `inactive` after a reboot, it isn't enabled. Start it and make it start at boot:
+
+```bash
+systemctl enable --now sports_manager
+```
+
 ## Troubleshooting
 
 **The bot doesn't answer.**
@@ -257,7 +266,8 @@ systemctl reset-failed sports_manager && systemctl start sports_manager
    ```ini
    [Unit]
    Description=sports_manager Telegram bot (long polling)
-   After=network.target
+   After=network-online.target mysql.service
+   Wants=network-online.target
    StartLimitIntervalSec=600
    StartLimitBurst=3
 
